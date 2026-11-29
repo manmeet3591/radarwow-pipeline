@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-SOURCES = ("nexrad", "fmi", "ideam")
+SOURCES = ("nexrad", "fmi", "ideam", "mosdac")
 GAUGES = ("hads", "fmi", "ideam")
 SCHEMA = {
     "run": {"name": str, "start": str, "end": str, "output_dir": str},

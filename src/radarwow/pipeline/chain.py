@@ -28,13 +28,14 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
                   rate: str = "synthetic", beamwidth_deg: float | None = None) -> xr.Dataset:
     """Hourly rain (mm) for every full hour in [start, end) from NEXRAD ``site``; cached as netCDF in ``cache_dir``.
 
-    ``source``: "nexrad", "fmi" or "ideam" (Colombia, IRIS one sweep per file); ``rate``: "synthetic" or "marshall_palmer".
+    ``source``: "nexrad", "fmi", "ideam" (Colombia, IRIS one sweep per file) or "mosdac" (ISRO radars, e.g. site
+    "TERLS"; needs a MOSDAC login); ``rate``: "synthetic" or "marshall_palmer".
     Returns a Dataset with RAIN (time, y, x), coordinates x/y (km east/north of the radar) and lat/lon, and the
     per-volume ALPHA used for R(A); attrs hold the radar position.
     """
     from radarwow.attenuation import Testud2000ZPHI
     from radarwow.classification import MeltingLayerTracker, melting_layer_from_volume
-    from radarwow.core import fmi_aws_files, ideam_aws_files, load_band, nexrad_aws_files, open_volume
+    from radarwow.core import fmi_aws_files, ideam_aws_files, load_band, mosdac_files, nexrad_aws_files, open_volume
     from radarwow.estimation import (ADAPTIVE_MIN_DPHI, Bech2003BeamBlockage, SyntheticRainRate, ZDRSlopeAlpha, ZhangQi2010VPR,
                                      ZRRelation, advection_accumulate, below_melting_layer, copernicus_dem, fulton1998_correction_db,
                                      hybrid_scan, polar_to_cartesian, to_fixed_azimuths, unique_tilts)
@@ -42,9 +43,9 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
     from radarwow.kdp import Vulpiani2012KDP
     from radarwow.verify import hrrr_freezing_level, pressure_level_freezing_level
 
-    band = {"nexrad": "S", "fmi": "C", "ideam": "C"}[source]
-    beamwidth_deg = beamwidth_deg or {"nexrad": 0.95, "fmi": 1.0, "ideam": 1.0}[source]
-    find = {"nexrad": nexrad_aws_files, "fmi": fmi_aws_files, "ideam": ideam_aws_files}[source]
+    band = {"nexrad": "S", "fmi": "C", "ideam": "C", "mosdac": "S" if site in ("Cherrapunji", "SHAR") else "C"}[source]
+    beamwidth_deg = beamwidth_deg or {"nexrad": 0.95, "fmi": 1.0, "ideam": 1.0, "mosdac": 1.0}[source]
+    find = {"nexrad": nexrad_aws_files, "fmi": fmi_aws_files, "ideam": ideam_aws_files, "mosdac": mosdac_files}[source]
     fz_model = hrrr_freezing_level if source == "nexrad" else pressure_level_freezing_level
 
     start, end = pd.Timestamp(start).floor("h"), pd.Timestamp(end).ceil("h")
