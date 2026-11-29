@@ -42,7 +42,7 @@ SOURCES = ("nexrad", "fmi", "ideam", "mosdac")
 GAUGES = ("hads", "fmi", "ideam")
 SCHEMA = {
     "run": {"name": str, "start": str, "end": str, "output_dir": str},
-    "radar": {"site": str, "source": str, "n_tilts": int, "blockage": bool, "rate": str},
+    "radar": {"site": str, "source": str, "n_tilts": int, "blockage": bool, "rate": str, "clutter_map": str},
     "mosaic": {"mode": str, "res_km": float},
     "gauges": {"source": str, "networks": list, "utc_offset_h": float, "qc": str, "radius_km": float},
     "merge": {"method": str},
@@ -155,7 +155,8 @@ class Pipeline:
         out = os.path.join(os.path.expanduser(self.output_dir), self.name)
         os.makedirs(out, exist_ok=True)
         rads = [hourly_totals(r["site"], self.start, self.end, cache_dir=cache_dir, n_tilts=r.get("n_tilts", 3),
-                              blockage=r.get("blockage", True), source=r["source"], rate=r.get("rate", "synthetic"))
+                              blockage=r.get("blockage", True), source=r["source"], rate=r.get("rate", "synthetic"),
+                              clutter_map=r.get("clutter_map"))
                 for r in self.radars]
         files = {}
         for r, ds in zip(self.radars, rads):

@@ -25,11 +25,12 @@ import xarray as xr
 
 def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: int = 3, blockage: bool = True,
                   max_km: float = 150.0, res_km: float = 1.0, min_valid_minutes: float = 48.0, source: str = "nexrad",
-                  rate: str = "synthetic", beamwidth_deg: float | None = None) -> xr.Dataset:
+                  rate: str = "synthetic", beamwidth_deg: float | None = None, clutter_map=None) -> xr.Dataset:
     """Hourly rain (mm) for every full hour in [start, end) from NEXRAD ``site``; cached as netCDF in ``cache_dir``.
 
     ``source``: "nexrad", "fmi", "ideam" (Colombia, IRIS one sweep per file) or "mosdac" (ISRO radars, e.g. site
     "TERLS"; needs a MOSDAC login); ``rate``: "synthetic" or "marshall_palmer".
+    ``clutter_map``: a `radarwow.qc.ClutterMap` (or the path of a saved one) masked out of every volume first.
     Returns a Dataset with RAIN (time, y, x), coordinates x/y (km east/north of the radar) and lat/lon, and the
     per-volume ALPHA used for R(A); attrs hold the radar position.
     """
@@ -48,9 +49,13 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
     find = {"nexrad": nexrad_aws_files, "fmi": fmi_aws_files, "ideam": ideam_aws_files, "mosdac": mosdac_files}[source]
     fz_model = hrrr_freezing_level if source == "nexrad" else pressure_level_freezing_level
 
+    if isinstance(clutter_map, (str, os.PathLike)):
+        from radarwow.qc import ClutterMap
+
+        clutter_map = ClutterMap.load(str(clutter_map))
     start, end = pd.Timestamp(start).floor("h"), pd.Timestamp(end).ceil("h")
     cache_dir = cache_dir or os.path.expanduser("~/.cache/radarwow")
-    out_nc = os.path.join(cache_dir, "pipeline", f"{site}_{start:%Y%m%d%H}_{end:%Y%m%d%H}_t{n_tilts}{'b' if blockage else ''}_{rate}_v2.nc")
+    out_nc = os.path.join(cache_dir, "pipeline", f"{site}_{start:%Y%m%d%H}_{end:%Y%m%d%H}_t{n_tilts}{'b' if blockage else ''}{'c' if clutter_map is not None else ''}_{rate}_v2.nc")
     if os.path.exists(out_nc):
         return xr.open_dataset(out_nc).load()
 
@@ -68,6 +73,8 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
             dt = open_volume(f, band=band)
         except Exception:  # noqa: BLE001 - damaged archive file
             continue
+        if clutter_map is not None:
+            dt = clutter_map.apply_volume(dt)
         hr = pd.Timestamp(t).round("h")
         if hr not in fz_cache:
             fz_cache[hr] = ((hrrr_freezing_level(hr, lat0, lon0, f"{cache_dir}/hrrr", max_km) if source == "nexrad"
