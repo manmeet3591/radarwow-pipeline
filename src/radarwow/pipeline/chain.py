@@ -29,7 +29,7 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
     """Hourly rain (mm) for every full hour in [start, end) from NEXRAD ``site``; cached as netCDF in ``cache_dir``.
 
     ``source``: "nexrad", "fmi", "ideam" (Colombia, IRIS one sweep per file), "mosdac" (ISRO radars, e.g. site
-    "TERLS"; needs a MOSDAC login) or "opera" (any of the ~150 OPERA radars, e.g. "nldhl", from files of the OPERA
+    "TERLS"; needs a MOSDAC login) "dwd" (German radars, e.g. "fld", from files harvested with radarwow-verify/scripts/dwd_fetch.py) or "opera" (any of the ~150 OPERA radars, e.g. "nldhl", from files of the OPERA
     open archive already in ``cache_dir``/opera; volumes without PHIDP fall back to Z-R, counted in the attributes); ``rate``: "synthetic" or "marshall_palmer".
     ``clutter_map``: a `radarwow.qc.ClutterMap` (or the path of a saved one) masked out of every volume first.
     ``qc``: also remove interference spikes, thin radial lines (emitters, sun) and speckle from every sweep
@@ -39,7 +39,7 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
     """
     from radarwow.attenuation import Testud2000ZPHI
     from radarwow.classification import MeltingLayerTracker, melting_layer_from_volume
-    from radarwow.core import fmi_aws_files, ideam_aws_files, load_band, mosdac_files, nexrad_aws_files, open_volume, opera_files
+    from radarwow.core import dwd_files, fmi_aws_files, ideam_aws_files, load_band, mosdac_files, nexrad_aws_files, open_volume, opera_files
     from radarwow.estimation import (ADAPTIVE_MIN_DPHI, Bech2003BeamBlockage, SyntheticRainRate, ZDRSlopeAlpha, ZhangQi2010VPR,
                                      ZRRelation, advection_accumulate, below_melting_layer, copernicus_dem, fulton1998_correction_db,
                                      hybrid_scan, polar_to_cartesian, to_fixed_azimuths, unique_tilts)
@@ -47,10 +47,11 @@ def hourly_totals(site: str, start, end, cache_dir: str | None = None, n_tilts: 
     from radarwow.kdp import Vulpiani2012KDP
     from radarwow.verify import hrrr_freezing_level, pressure_level_freezing_level
 
-    band = {"nexrad": "S", "fmi": "C", "ideam": "C", "mosdac": "S" if site in ("Cherrapunji", "SHAR") else "C", "opera": None}[source]
-    beamwidth_deg = beamwidth_deg or {"nexrad": 0.95, "fmi": 1.0, "ideam": 1.0, "mosdac": 1.0, "opera": 1.0}[source]
+    band = {"nexrad": "S", "fmi": "C", "ideam": "C", "mosdac": "S" if site in ("Cherrapunji", "SHAR") else "C", "opera": None, "dwd": "C"}[source]
+    beamwidth_deg = beamwidth_deg or {"nexrad": 0.95, "fmi": 1.0, "ideam": 1.0, "mosdac": 1.0, "opera": 1.0, "dwd": 1.0}[source]
     find = {"nexrad": nexrad_aws_files, "fmi": fmi_aws_files, "ideam": ideam_aws_files, "mosdac": mosdac_files,
-            "opera": lambda s, a, b, cache_dir=None: opera_files(s, a, b, root=cache_dir)}[source]
+            "opera": lambda s, a, b, cache_dir=None: opera_files(s, a, b, root=cache_dir),
+            "dwd": lambda s, a, b, cache_dir=None: dwd_files(s, a, b, root=cache_dir)}[source]
     fz_model = hrrr_freezing_level if source == "nexrad" else pressure_level_freezing_level
 
     if isinstance(clutter_map, (str, os.PathLike)):
