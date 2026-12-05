@@ -38,11 +38,11 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-SOURCES = ("nexrad", "fmi", "ideam", "mosdac")
+SOURCES = ("nexrad", "fmi", "ideam", "mosdac", "opera")
 GAUGES = ("hads", "fmi", "ideam")
 SCHEMA = {
     "run": {"name": str, "start": str, "end": str, "output_dir": str},
-    "radar": {"site": str, "source": str, "n_tilts": int, "blockage": bool, "rate": str, "clutter_map": str},
+    "radar": {"site": str, "source": str, "n_tilts": int, "blockage": bool, "rate": str, "clutter_map": str, "qc": bool},
     "mosaic": {"mode": str, "res_km": float},
     "gauges": {"source": str, "networks": list, "utc_offset_h": float, "qc": str, "radius_km": float},
     "merge": {"method": str},
@@ -156,7 +156,7 @@ class Pipeline:
         os.makedirs(out, exist_ok=True)
         rads = [hourly_totals(r["site"], self.start, self.end, cache_dir=cache_dir, n_tilts=r.get("n_tilts", 3),
                               blockage=r.get("blockage", True), source=r["source"], rate=r.get("rate", "synthetic"),
-                              clutter_map=r.get("clutter_map"))
+                              clutter_map=r.get("clutter_map"), qc=r.get("qc", False))
                 for r in self.radars]
         files = {}
         for r, ds in zip(self.radars, rads):

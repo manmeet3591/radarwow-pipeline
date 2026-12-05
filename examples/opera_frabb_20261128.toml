@@ -1,0 +1,13 @@
+# French radar Abbeville from the OPERA open archive (24 h rolling; fetch first with
+# radarwow-mosaic/scripts/opera_fetch_window.py 2026/11/28 1655 1800). Reflectivity only -> Z-R fallback.
+[run]
+name = "opera_frabb_20261128"
+start = "2026-11-28 17:00"
+end = "2026-11-28 18:00"
+
+[radar]
+site = "frabb"
+source = "opera"
+n_tilts = 3
+blockage = true
+rate = "synthetic"
